@@ -38,7 +38,7 @@ class RS(ct.Client):
         blk = 'stone_button ["facing_direction"=1]' if device == 'button' else 'stone_pressure_plate'
         cmds = [f'clear {PLAYER}', f'fill {x-2} {y+1} {z-1} {x+2} {y+3} {z+6} air', f'setblock {x} {y} {z+2} stone',
                 f'setblock {x+1} {y} {z+2} redstone_lamp', f'setblock {x-1} {y} {z+2} redstone_lamp', f'setblock {x} {y+1} {z+2} {blk}',
-                f'tp {PLAYER} {x+.5} {y+1} {z+.5} 0 {31 if device == "button" else 0}']
+                f'tp {PLAYER} {x+.5} {y+1} {z+.5} 0 {getattr(self, "btn_pitch", 38) if device == "button" else 0}']
         self.vanilla_batch(cmds)
         driver.wait(2.0)
         pre = self.snap(x, y, z, device)
@@ -79,6 +79,27 @@ class RS(ct.Client):
         self.record(f'{device} / {mode} / summary', 'observed', f'lamps lit right after the action: {on_now}; first lit at: {became_on_at}; final: {seq[-1][1]["lamp_a"]}')
         return seq
 
+    def calibrate_button(self, driver, x, y, z):
+        """Eye height is 1.62 above the feet and the button is 2.0 blocks away and about 0.06 above the stone,
+        so the exact aim is atan(1.56 / 2.0) = 38 degrees. Try that and neighbours until the button really gets pressed."""
+        for pitch in (38, 40, 36, 42, 34, 44, 46, 32):
+            self.btn_pitch = pitch
+            self.btick('unfreeze'); self.btick('rate 20')
+            self.vanilla_batch([f'fill {x-2} {y+1} {z-1} {x+2} {y+3} {z+6} air', f'setblock {x} {y} {z+2} stone', f'setblock {x+1} {y} {z+2} redstone_lamp',
+                                f'setblock {x-1} {y} {z+2} redstone_lamp', f'setblock {x} {y+1} {z+2} stone_button ["facing_direction"=1]',
+                                f'tp {PLAYER} {x+.5} {y+1} {z+.5} 0 {pitch}'])
+            driver.wait(1.5)
+            driver.mouse('right', .12); driver.wait(.7)
+            s = self.snap(x, y, z, 'button')
+            ok = s['lamp_a'] == 'lit_redstone_lamp'
+            self.record(f'button aim calibration pitch {pitch}', 'observed', f'lamps {s["lamp_a"]},{s["lamp_b"]}; device {s["device"]}')
+            driver.wait(1.5)  # let the button release (20 ticks)
+            if ok:
+                self.record('button aim calibration', 'pass', f'pitch {pitch} presses the button')
+                return True
+        self.record('button aim calibration', 'unknown', 'no pitch pressed the button: check that the crosshair is on the button')
+        return False
+
     def run_all(self):
         spec2 = importlib.util.spec_from_file_location('ci', Path(__file__).with_name('Client-Input.py'))
         mod = importlib.util.module_from_spec(spec2); spec2.loader.exec_module(mod)
@@ -90,6 +111,7 @@ class RS(ct.Client):
             driver.arm(lambda: self.proc.poll() is None)
         except mod.FocusLost as e:
             self.record('Automatic client controls', 'not tested', str(e)); return
+        self.calibrate_button(driver, x, y, z)
         for device in ('button', 'plate'):
             for mode in ('running', 'frozen'):
                 try:
