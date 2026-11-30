@@ -1,0 +1,6 @@
+build*/
+*.dll
+*.bak
+*.log
+__pycache__/
+

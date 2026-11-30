@@ -1,0 +1,13 @@
+STATIC VALIDATION (actual uploaded PE files)
+Old SHA256: d7b26d6c5e8f3e910f66e8cbf7e1dfde06e570032349bf7abdd070deb6e9d884
+New SHA256: 1dd638ca380b1f30156a814e7bf568932f04f977b504601817961f782609dc4e
+New length: 232650056 bytes
+Old timer RVA: 0x143e330
+New timer RVA: 0x143e3d0 (unique exact 22-byte prologue match in .text)
+Both return RVAs unchanged: 0x97dd26 / 0x97dd39
+New call bytes at 0x97dd14: 488b8fd80000000f57c94531c0e8aa06ac00
+New call bytes at 0x97dd27: 488b8fe00000000f57c94531c0e89706ac00
+Both relative CALL destinations resolve to 0x143e3d0.
+New SizeOfImage: 0x0e04d000
+Compared objdump instructions over 0x240-byte timer window at corresponding old/new addresses. Normalized disassembly matches after ignoring absolute code addresses and RIP-relative data displacements. This supports timer layout compatibility but does not prove runtime behavior or that referenced data and other engine systems behave identically.
+No BDS PDB was included; Endstone runtime and Python PDBs are not BDS symbols.
